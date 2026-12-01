@@ -275,8 +275,11 @@ function createBotRuntime({ config, logger }) {
       sessionHealth = 'checking';
       sessionMessage = 'New AppState saved. Checking the session connection.';
       lastError = null;
-      if (connect) await runtime.connect();
-      return { valid: true, connected: status === 'connected' };
+      if (connect) {
+        if (status === 'connected' || api) await runtime.disconnect();
+        await runtime.connect();
+      }
+      return { valid: true, connected: status === 'connected', status, mqttStatus, sessionHealth, sessionMessage };
     },
     async connect() {
       if (connecting || status === 'connected') return { status, mqttStatus };

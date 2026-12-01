@@ -327,11 +327,19 @@ async function saveAppState(connect) {
   try {
     const appState = JSON.parse($('#appstate-input').value);
     const d = await api('/api/appstate/' + (connect ? 'connect' : 'save'), { method: 'POST', body: JSON.stringify({ appState }) });
-    $('#appstate-input').value = '';
-    $('#appstate-result').textContent = connect ? 'Connection attempt completed.' : 'AppState saved securely.';
-    notice(connect ? 'Connection attempt completed.' : 'AppState saved securely.');
+    if (connect) {
+      const ok = d?.connected === true || d?.status === 'connected';
+      const msg = ok ? 'Connected successfully.' : (d?.sessionMessage || d?.error || 'Connection attempt completed, but bot is not connected.');
+      $('#appstate-result').textContent = msg;
+      notice(msg, !ok);
+      if (ok) $('#appstate-input').value = '';
+    } else {
+      $('#appstate-input').value = '';
+      $('#appstate-result').textContent = 'AppState saved securely.';
+      notice('AppState saved securely.');
+    }
     await status();
-  } catch (e) { notice(e.message, true); }
+  } catch (e) { notice(e.message, true); $('#appstate-result').textContent = e.message; }
 }
 $('#refresh-commands').addEventListener('click', async () => {
   try { await api('/api/commands/refresh', { method: 'POST', body: '{}' }); await commands(); notice('Commands refreshed.'); }

@@ -222,8 +222,8 @@ async function startDashboard({ config, logger, runtime }) {
   app.post('/api/appstate/connect', async (req, res) => {
     try {
       validateAppState(req.body?.appState);
-      await runtime.saveAppState(req.body.appState, false);
-      res.json(await runtime.connect());
+      const result = await runtime.saveAppState(req.body.appState, true);
+      res.json(result);
     } catch (e) { res.status(400).json({ error: e.message }); }
   });
   app.post('/api/appstate/refresh', async (req, res) => {
