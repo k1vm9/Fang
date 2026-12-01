@@ -1,0 +1,17 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {validateAppState}=require('../utils/appState');const {loadCommands}=require('../utils/commandLoader');const {ReconnectManager}=require('../utils/reconnect');const {sanitize}=require('../utils/logger');const {validateConfig}=require('../utils/config');
+test('AppState accepts cookie array and rejects malformed values',()=>{assert.deepEqual(validateAppState('[{"key":"c_user","value":"x"}]'),[{key:'c_user',value:'x'}]);assert.throws(()=>validateAppState('{'),/valid JSON/);assert.throws(()=>validateAppState('{}'),/array/);assert.throws(()=>validateAppState('[{"key":""}]'),/invalid cookie/);});
+test('command loader isolates broken command files and maps aliases',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fang-cmd-'));fs.writeFileSync(path.join(dir,'ok.js'),"module.exports={name:'ping',aliases:['p'],description:'test',execute:async()=>{}};");fs.writeFileSync(path.join(dir,'bad.js'),'module.exports = {');const result=loadCommands(dir,{error(){}});assert.equal(result.commands.get('p').name,'ping');assert.equal(result.errors.length,1);fs.rmSync(dir,{recursive:true,force:true});});
+test('command loader detects duplicate aliases',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fang-dup-'));fs.writeFileSync(path.join(dir,'a.js'),"module.exports={name:'one',aliases:['shared'],execute(){}};");fs.writeFileSync(path.join(dir,'b.js'),"module.exports={name:'two',aliases:['shared'],execute(){}};");assert.equal(loadCommands(dir,{error(){}}).errors.length,1);fs.rmSync(dir,{recursive:true,force:true});});
+test('admin IDs must be numeric strings',()=>{assert.throws(()=>validateConfig({prefix:'⚜︎',adminIDs:['abc']}),/admin IDs/);assert.equal(validateConfig({prefix:'⚜︎',adminIDs:['123']}),true);});
+test('logger redacts sensitive keys',()=>{assert.equal(sanitize({token:'abc',ok:'fine'}).token,'[REDACTED]');});
+test('Reconnect manager schedules once and can be stopped',()=>{let calls=0;const r=new ReconnectManager({connect:async()=>{calls++;throw Error('offline')},baseMs:10,maxMs:10,random:()=>0});r.start();assert.equal(r.schedule(),true);assert.equal(r.schedule(),false);r.stop();assert.equal(r.timer,null);assert.equal(calls,0);});
+
+test('command loader ignores test files in the commands directory',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fang-test-files-'));fs.writeFileSync(path.join(dir,'real.js'),"module.exports={name:'real',aliases:[],execute(){}};");fs.writeFileSync(path.join(dir,'real.test.js'),"module.exports={name:'not-a-command',aliases:[],execute(){}};");const result=loadCommands(dir,{error(){}});assert.equal(result.commands.has('real'),true);assert.equal(result.commands.has('not-a-command'),false);assert.equal(result.errors.length,0);fs.rmSync(dir,{recursive:true,force:true});});
+
+const { isSessionAuthError } = require('../utils/sessionErrors');
+test('Facebook login-blocked and invalid-session errors require manual session attention',()=>{
+  assert.equal(isSessionAuthError('login_blocked'),true);
+  assert.equal(isSessionAuthError('USER_ID=0'),true);
+  assert.equal(isSessionAuthError('checkpoint required'),true);
+  assert.equal(isSessionAuthError('temporary network timeout'),false);
+});

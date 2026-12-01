@@ -1,0 +1,40 @@
+name: Extract Fang Bot to Main
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract bot files
+        run: |
+          set -e
+
+          mkdir -p /tmp/fang
+          unzip -o "Fang-magnus-bot-main (3).zip" -d /tmp/fang
+
+          SOURCE=$(find /tmp/fang -mindepth 1 -maxdepth 1 -type d | head -n 1)
+
+          if [ -z "$SOURCE" ]; then
+            SOURCE=/tmp/fang
+          fi
+
+          rsync -a --exclude='.github/' "$SOURCE"/ ./
+
+          rm -f "Fang-magnus-bot-main (3).zip"
+
+          git add -A -- . ':!.github/workflows'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Extract Fang bot files into main" || true
+          git push origin HEAD:main
